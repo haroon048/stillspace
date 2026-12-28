@@ -1,12 +1,9 @@
-/// Favorites storage contract.
-///
-/// FIREBASE PHASE: implement with Firestore
-/// (users/{uid}/favorites) and swap in main.dart.
+import '../model/favorite_item.dart';
+
+/// Favorites contract. Firebase mode: users/{uid}/favorites.
+/// Local demo mode: on-device storage.
 abstract class FavoritesService {
-  Future<Set<String>> loadStoryIds();
-  Future<Set<String>> loadSoundIds();
-  Future<Set<String>> loadReflections();
-  Future<void> saveStoryIds(Set<String> ids);
-  Future<void> saveSoundIds(Set<String> ids);
-  Future<void> saveReflections(Set<String> reflections);
+  Future<List<FavoriteItem>> loadFavorites();
+  Future<void> addFavorite(FavoriteItem item);
+  Future<void> removeFavorite(String itemType, String itemId);
 }

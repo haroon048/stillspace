@@ -8,6 +8,7 @@ import '../model/escape_scene.dart';
 import '../model/sleep_story.dart';
 import '../model/mood_suggestion.dart';
 import '../model/info_item.dart';
+import '../model/reflection.dart';
 
 class MockData {
   MockData._();
@@ -668,4 +669,20 @@ class MockData {
           "No. StillSpace offers gentle self-care practices for everyday calm. If you are struggling with anxiety, depression, or sleep problems, please reach out to a qualified professional or a trusted support line in your country.",
     ),
   ];
+
+  /// Bundled sample reflections, built from the lists above so the
+  /// Daily Reflection screen and Firestore share one model.
+  static List<Reflection> get reflections {
+    final count = dailyThoughts.length;
+    return [
+      for (int i = 0; i < count; i++)
+        Reflection(
+          id: 'sample-reflection-$i',
+          thought: dailyThoughts[i],
+          affirmation: affirmations[i % affirmations.length],
+          gratitudePrompt: gratitudePrompts[i % gratitudePrompts.length],
+          question: reflectionQuestions[i % reflectionQuestions.length],
+        ),
+    ];
+  }
 }

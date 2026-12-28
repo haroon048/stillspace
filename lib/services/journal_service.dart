@@ -1,10 +1,10 @@
 import '../model/journal_entry.dart';
 
-/// Journal storage contract.
-///
-/// FIREBASE PHASE: implement with Firestore
-/// (users/{uid}/journal/{entryId}) and swap in main.dart.
+/// Journal contract. Firebase mode: users/{uid}/journalEntries.
+/// Local demo mode: on-device storage.
 abstract class JournalService {
   Future<List<JournalEntry>> loadEntries();
-  Future<void> saveEntries(List<JournalEntry> entries);
+  Future<JournalEntry> addEntry(JournalEntry entry);
+  Future<void> updateEntry(JournalEntry entry);
+  Future<void> deleteEntry(String id);
 }

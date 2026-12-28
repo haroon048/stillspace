@@ -1,0 +1,211 @@
+rules_version = '2';
+
+// StillSpace Firestore security rules (production-minded).
+//
+// - Private data (profile, journal, mood, favorites) is owner-only.
+// - Public content (stories, sounds, reflections) is readable by
+//   anyone ONLY when published == true.
+// - Only admins (custom claim admin:true, set server-side) can
+//   create/edit/delete public content. Clients can never grant
+//   themselves admin: there is no writable role field anywhere.
+// - Everything else is denied by default.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.admin == true;
+    }
+
+    function isString(value, maxLen) {
+      return value is string && value.size() <= maxLen;
+    }
+
+    function isNonEmptyString(value, maxLen) {
+      return value is string && value.size() > 0 && value.size() <= maxLen;
+    }
+
+    function onlyAllowedFields(allowed) {
+      return request.resource.data.keys().hasOnly(allowed);
+    }
+
+    // ---------- user profile ----------
+    function validProfile(uid) {
+      let d = request.resource.data;
+      return onlyAllowedFields([
+          'uid', 'displayName', 'email', 'photoURL',
+          'preferences', 'notificationSettings',
+          'createdAt', 'updatedAt'
+        ])
+        && d.uid == uid
+        && isNonEmptyString(d.displayName, 80)
+        && isString(d.email, 254)
+        && isString(d.photoURL, 2048)
+        && d.preferences is map
+        && d.notificationSettings is map
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid) && validProfile(uid);
+      // uid and createdAt are immutable; no role field exists to abuse.
+      allow update: if isOwner(uid)
+        && validProfile(uid)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAdmin();
+
+      // ---------- private journal ----------
+      match /journalEntries/{entryId} {
+        function validEntry() {
+          let d = request.resource.data;
+          return onlyAllowedFields([
+              'title', 'content', 'category', 'mood',
+              'createdAt', 'updatedAt'
+            ])
+            && isString(d.title, 200)
+            && isString(d.content, 20000)
+            && d.category in [
+              'Gratitude', 'Let It Go', 'Letters to Myself',
+              'Daily', 'Reflection'
+            ]
+            && isString(d.mood, 40)
+            && d.createdAt is timestamp
+            && d.updatedAt is timestamp;
+        }
+
+        allow read, delete: if isOwner(uid);
+        allow create: if isOwner(uid) && validEntry();
+        allow update: if isOwner(uid)
+          && validEntry()
+          && request.resource.data.createdAt == resource.data.createdAt;
+      }
+
+      // ---------- private mood check-ins ----------
+      match /moodEntries/{entryId} {
+        function validMood() {
+          let d = request.resource.data;
+          return onlyAllowedFields(['mood', 'note', 'createdAt'])
+            && d.mood in [
+              'stressed', 'tired', 'anxious', 'sad', 'calm', 'focused'
+            ]
+            && isString(d.note, 500)
+            && d.createdAt is timestamp;
+        }
+
+        allow read, delete: if isOwner(uid);
+        allow create: if isOwner(uid) && validMood();
+        allow update: if false; // check-ins are append-only
+      }
+
+      // ---------- private favorites ----------
+      match /favorites/{favoriteId} {
+        function validFavorite() {
+          let d = request.resource.data;
+          return onlyAllowedFields([
+              'itemId', 'itemType', 'title', 'image', 'createdAt'
+            ])
+            && isNonEmptyString(d.itemId, 2000)
+            && d.itemType in ['story', 'sound', 'reflection']
+            && isString(d.title, 2000)
+            && isString(d.image, 2048)
+            && d.createdAt is timestamp;
+        }
+
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validFavorite();
+      }
+    }
+
+    // ---------- public content: stories ----------
+    match /stories/{storyId} {
+      function validStory() {
+        let d = request.resource.data;
+        return onlyAllowedFields([
+            'title', 'slug', 'description', 'content', 'coverImage',
+            'category', 'author', 'readingTime', 'featured',
+            'published', 'createdAt', 'updatedAt'
+          ])
+          && isNonEmptyString(d.title, 200)
+          && isNonEmptyString(d.slug, 120)
+          && isString(d.description, 1000)
+          && isString(d.content, 100000)
+          && isString(d.coverImage, 2048)
+          && isNonEmptyString(d.category, 60)
+          && isString(d.author, 120)
+          && d.readingTime is int
+          && d.readingTime >= 1 && d.readingTime <= 120
+          && d.featured is bool
+          && d.published is bool
+          && d.createdAt is timestamp
+          && d.updatedAt is timestamp;
+      }
+
+      allow read: if resource.data.published == true || isAdmin();
+      allow create, update: if isAdmin() && validStory();
+      allow delete: if isAdmin();
+    }
+
+    // ---------- public content: sounds ----------
+    match /sounds/{soundId} {
+      function validSound() {
+        let d = request.resource.data;
+        return onlyAllowedFields([
+            'title', 'description', 'category', 'imageUrl',
+            'audioUrl', 'duration', 'published', 'createdAt'
+          ])
+          && isNonEmptyString(d.title, 200)
+          && isString(d.description, 1000)
+          && isString(d.category, 60)
+          && isString(d.imageUrl, 2048)
+          && isString(d.audioUrl, 2048)
+          && d.duration is int
+          && d.duration >= 0 && d.duration <= 86400
+          && d.published is bool
+          && d.createdAt is timestamp;
+      }
+
+      allow read: if resource.data.published == true || isAdmin();
+      allow create, update: if isAdmin() && validSound();
+      allow delete: if isAdmin();
+    }
+
+    // ---------- public content: reflections ----------
+    match /reflections/{reflectionId} {
+      function validReflection() {
+        let d = request.resource.data;
+        return onlyAllowedFields([
+            'thought', 'affirmation', 'gratitudePrompt', 'question',
+            'category', 'published', 'createdAt'
+          ])
+          && isNonEmptyString(d.thought, 1000)
+          && isString(d.affirmation, 1000)
+          && isString(d.gratitudePrompt, 1000)
+          && isString(d.question, 1000)
+          && isString(d.category, 60)
+          && d.published is bool
+          && d.createdAt is timestamp;
+      }
+
+      allow read: if resource.data.published == true || isAdmin();
+      allow create, update: if isAdmin() && validReflection();
+      allow delete: if isAdmin();
+    }
+
+    // ---------- deny everything else ----------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

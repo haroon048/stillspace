@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../data/app_images.dart';
 import '../../provider/auth_provider.dart';
+import '../../services/app_mode.dart';
 import '../../routes.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/app_buttons.dart';
@@ -32,14 +33,44 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _busy = true);
-    await context.read<AuthProvider>().signIn(_email.text, _password.text);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Welcome back — local demo profile loaded.'),
-      ),
-    );
-    goToProfile(context);
+    try {
+      await context.read<AuthProvider>().signIn(_email.text, _password.text);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppConfig.isFirebase
+                ? 'Welcome back.'
+                : 'Welcome back — local demo profile loaded.',
+          ),
+        ),
+      );
+      goToProfile(context);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+  }
+
+  Future<void> _google() async {
+    setState(() => _busy = true);
+    try {
+      await context.read<AuthProvider>().signInWithGoogle();
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Welcome to StillSpace.')));
+      goToProfile(context);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
+    }
   }
 
   @override
@@ -49,9 +80,11 @@ class _LoginScreenState extends State<LoginScreen> {
       image: AppImages.lakeDock,
       imageQuote: '“Slow down. Breathe.\nFind yourself again.”',
       title: 'Welcome back',
-      subtitle:
-          'Log in to continue your quiet practice — your journal and '
-          'favorites are waiting on this device.',
+      subtitle: AppConfig.isFirebase
+          ? 'Log in to continue your quiet practice — your journal '
+                'and favorites are waiting for you.'
+          : 'Log in to continue your quiet practice — your journal '
+                'and favorites are waiting on this device.',
       form: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -75,6 +108,20 @@ class _LoginScreenState extends State<LoginScreen> {
             label: _busy ? 'Logging in…' : 'Log in',
             icon: Icons.login,
             onPressed: _busy ? null : _submit,
+          ),
+          const SizedBox(height: 14),
+          OutlinedButton.icon(
+            onPressed: _busy ? null : _google,
+            icon: const Icon(Icons.g_mobiledata, size: 24),
+            label: const Text('Continue with Google'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.deepGreen,
+              side: const BorderSide(color: AppColors.border),
+              padding: const EdgeInsets.symmetric(vertical: 15),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(999),
+              ),
+            ),
           ),
           const SizedBox(height: 18),
           const AuthFooterLink(

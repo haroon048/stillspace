@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../routes.dart';
+import '../../../services/app_mode.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/page_shell.dart';
@@ -55,18 +56,27 @@ class AuthLayout extends StatelessWidget {
               color: AppColors.sage.withValues(alpha: 0.5),
               borderRadius: BorderRadius.circular(16),
             ),
-            child: const Row(
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.info_outline, size: 19, color: AppColors.forest),
-                SizedBox(width: 10),
+                const Icon(
+                  Icons.info_outline,
+                  size: 19,
+                  color: AppColors.forest,
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Demo phase: this creates a local profile on this '
-                    'device only. Real accounts with Firebase '
-                    'Authentication arrive in the next phase — no '
-                    'password is stored or sent anywhere.',
-                    style: TextStyle(
+                    AppConfig.isFirebase
+                        ? 'Your account is secured by Firebase '
+                              'Authentication. Your journal, mood '
+                              'check-ins and favorites are private '
+                              'to you.'
+                        : 'Local demo mode: this creates a profile on '
+                              'this device only. Firebase is not '
+                              'connected yet, so no password is stored '
+                              'or sent anywhere.',
+                    style: const TextStyle(
                       fontSize: 13.5,
                       height: 1.5,
                       color: AppColors.deepGreen,

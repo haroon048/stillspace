@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../data/app_images.dart';
 import '../../model/journal_entry.dart';
 import '../../provider/journal_provider.dart';
+import '../../services/app_mode.dart';
 import '../../routes.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
@@ -50,8 +51,11 @@ class _JournalScreenState extends State<JournalScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Delete this entry?'),
         content: Text(
-          '“${entry.title}” will be removed from this device. '
-          'This cannot be undone.',
+          AppConfig.isFirebase
+              ? '“${entry.title}” will be deleted from your private '
+                    'journal. This cannot be undone.'
+              : '“${entry.title}” will be removed from this device. '
+                    'This cannot be undone.',
         ),
         actions: [
           TextButton(
@@ -108,7 +112,13 @@ class _JournalScreenState extends State<JournalScreen> {
               );
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Entry saved on this device.')),
+                  SnackBar(
+                    content: Text(
+                      AppConfig.isFirebase
+                          ? 'Entry saved to your private journal.'
+                          : 'Entry saved on this device (local demo mode).',
+                    ),
+                  ),
                 );
               }
             },
@@ -173,8 +183,13 @@ class _JournalScreenState extends State<JournalScreen> {
                 const SizedBox(height: 8),
                 Text(
                   journal.entries.isEmpty
-                      ? 'Write your first entry — gratitude, letting go, '
-                            'or a letter to yourself. It stays on this device.'
+                      ? (AppConfig.isFirebase
+                            ? 'Write your first entry — gratitude, letting '
+                                  'go, or a letter to yourself. It is '
+                                  'private to your account.'
+                            : 'Write your first entry — gratitude, letting '
+                                  'go, or a letter to yourself. It stays '
+                                  'on this device (local demo mode).')
                       : 'Try a different word or category.',
                   textAlign: TextAlign.center,
                   style: const TextStyle(

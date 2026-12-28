@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/mock_data.dart';
+import '../../provider/content_provider.dart';
+import '../../services/analytics_service.dart';
 import '../../provider/favorites_provider.dart';
 import '../../routes.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_image.dart';
 import '../../widgets/cards_grid.dart';
 import '../../widgets/page_shell.dart';
 import '../../widgets/responsive.dart';
@@ -24,19 +26,22 @@ class StoryDetailsScreen extends StatefulWidget {
 
 class _StoryDetailsScreenState extends State<StoryDetailsScreen> {
   double _fontSize = 18;
+  bool _loggedOpen = false;
 
   @override
   Widget build(BuildContext context) {
-    final story = MockData.stories.firstWhere(
-      (s) => s.id == widget.storyId,
-      orElse: () => MockData.stories.first,
-    );
-    final related = MockData.stories.where((s) => s.id != story.id).toList()
+    final content = context.watch<ContentProvider>();
+    final story = content.storyById(widget.storyId) ?? content.stories.first;
+    final related = content.stories.where((s) => s.id != story.id).toList()
       ..sort((a, b) {
         final aScore = a.category == story.category ? 0 : 1;
         final bScore = b.category == story.category ? 0 : 1;
         return aScore.compareTo(bScore);
       });
+    if (!_loggedOpen) {
+      _loggedOpen = true;
+      context.read<AnalyticsService>().logStoryOpen(story.id, story.category);
+    }
     final favorites = context.watch<FavoritesProvider>();
     final isFavorite = favorites.isStoryFavorite(story.id);
     final width = MediaQuery.sizeOf(context).width;
@@ -106,7 +111,11 @@ class _StoryDetailsScreenState extends State<StoryDetailsScreen> {
                     ],
                   ),
                   OutlinedButton.icon(
-                    onPressed: () => favorites.toggleStory(story.id),
+                    onPressed: () => favorites.toggleStory(
+                      story.id,
+                      title: story.title,
+                      image: story.image,
+                    ),
                     icon: Icon(
                       isFavorite ? Icons.favorite : Icons.favorite_border,
                       size: 18,
@@ -171,7 +180,7 @@ class _StoryDetailsScreenState extends State<StoryDetailsScreen> {
           bottomPadding: 16,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(28),
-            child: Image.asset(
+            child: AppImage(
               story.image,
               height: isMobile ? 260 : 420,
               width: double.infinity,

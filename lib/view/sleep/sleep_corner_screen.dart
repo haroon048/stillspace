@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../provider/content_provider.dart';
 
 import '../../data/app_images.dart';
 import '../../data/mock_data.dart';
@@ -34,7 +35,9 @@ class _SleepCornerScreenState extends State<SleepCornerScreen> {
     final sounds = context.watch<SoundsProvider>();
     final width = MediaQuery.sizeOf(context).width;
     final isMobile = Responsive.isMobile(width);
-    final sleepSounds = MockData.sounds
+    final sleepSounds = context
+        .watch<ContentProvider>()
+        .sounds
         .where((s) => ['rain', 'ocean', 'night', 'fireplace'].contains(s.id))
         .toList();
 

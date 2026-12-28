@@ -4,6 +4,9 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 
 import '../data/mock_data.dart';
+import '../model/sound_item.dart';
+import '../services/analytics_service.dart';
+import '../services/auth_errors.dart';
 
 /// Nature sounds engine.
 ///
@@ -11,6 +14,18 @@ import '../data/mock_data.dart';
 /// (mixed) together. Audio files are real bundled WAV loops in
 /// assets/audio/ — they genuinely play in the browser.
 class SoundsProvider extends ChangeNotifier {
+  final AnalyticsService? _analytics;
+  List<SoundItem> _catalogue = MockData.sounds;
+
+  SoundsProvider({this._analytics});
+
+  /// ContentProvider keeps this in sync with Firestore sounds.
+  void updateCatalogue(List<SoundItem> sounds) {
+    if (sounds.isNotEmpty) _catalogue = sounds;
+  }
+
+  List<SoundItem> get catalogue => _catalogue;
+
   final Map<String, AudioPlayer> _players = {};
   final Set<String> _playing = <String>{};
   final Map<String, double> _volumes = {};
@@ -34,10 +49,11 @@ class SoundsProvider extends ChangeNotifier {
     });
   }
 
-  String _assetFor(String id) {
-    final sound = MockData.sounds.firstWhere((s) => s.id == id);
-    // audioplayers expects the path without the leading "assets/".
-    return sound.audioAsset.replaceFirst('assets/', '');
+  SoundItem _soundFor(String id) {
+    return _catalogue.firstWhere(
+      (s) => s.id == id,
+      orElse: () => MockData.sounds.firstWhere((s) => s.id == id),
+    );
   }
 
   Future<void> toggle(String id) async {
@@ -58,9 +74,33 @@ class SoundsProvider extends ChangeNotifier {
 
   Future<void> _start(String id) async {
     final player = _playerFor(id);
+    final sound = _soundFor(id);
     await player.setVolume(volumeOf(id) * _masterVolume);
-    await player.play(AssetSource(_assetFor(id)));
+    try {
+      if (sound.hasRemoteAudio) {
+        // Firebase Storage download URL.
+        await player.play(UrlSource(sound.audioUrl));
+      } else if (sound.audioAsset.isNotEmpty) {
+        // Bundled loop; audioplayers wants no leading "assets/".
+        await player.play(
+          AssetSource(sound.audioAsset.replaceFirst('assets/', '')),
+        );
+      } else {
+        throw const AppException(
+          'This sound is not available yet. Please try another one.',
+        );
+      }
+    } on AppException {
+      rethrow;
+    } catch (_) {
+      // Graceful failure: remote audio missing/unreachable.
+      throw const AppException(
+        'This sound could not be played right now. '
+        'Please check your connection and try again.',
+      );
+    }
     _playing.add(id);
+    await _analytics?.logSoundPlay(id);
   }
 
   Future<void> stopAll() async {

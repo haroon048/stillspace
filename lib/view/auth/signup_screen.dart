@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../../data/app_images.dart';
 import '../../provider/auth_provider.dart';
+import '../../services/app_mode.dart';
+import '../../theme/app_colors.dart';
 import '../../routes.dart';
 import '../../widgets/app_buttons.dart';
 import 'components/auth_layout.dart';
@@ -44,18 +46,49 @@ class _SignupScreenState extends State<SignupScreen> {
       return;
     }
     setState(() => _busy = true);
-    await context.read<AuthProvider>().signUp(
-      _name.text,
-      _email.text,
-      _password.text,
-    );
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Account created on this device. Welcome to StillSpace.'),
-      ),
-    );
-    goToProfile(context);
+    try {
+      await context.read<AuthProvider>().signUp(
+        _name.text,
+        _email.text,
+        _password.text,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppConfig.isFirebase
+                ? 'Account created. Welcome to StillSpace.'
+                : 'Account created on this device. '
+                      'Welcome to StillSpace.',
+          ),
+        ),
+      );
+      goToProfile(context);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+  }
+
+  Future<void> _google() async {
+    setState(() => _busy = true);
+    try {
+      await context.read<AuthProvider>().signInWithGoogle();
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Welcome to StillSpace.')));
+      goToProfile(context);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
+    }
   }
 
   @override
@@ -96,6 +129,20 @@ class _SignupScreenState extends State<SignupScreen> {
             label: _busy ? 'Creating account…' : 'Create account',
             icon: Icons.person_add_alt_outlined,
             onPressed: _busy ? null : _submit,
+          ),
+          const SizedBox(height: 14),
+          OutlinedButton.icon(
+            onPressed: _busy ? null : _google,
+            icon: const Icon(Icons.g_mobiledata, size: 24),
+            label: const Text('Continue with Google'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.deepGreen,
+              side: const BorderSide(color: AppColors.border),
+              padding: const EdgeInsets.symmetric(vertical: 15),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(999),
+              ),
+            ),
           ),
           const SizedBox(height: 18),
           const AuthFooterLink(

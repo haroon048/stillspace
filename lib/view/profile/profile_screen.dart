@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/app_images.dart';
-import '../../data/mock_data.dart';
 import '../../provider/auth_provider.dart';
+import '../../provider/content_provider.dart';
 import '../../provider/favorites_provider.dart';
 import '../../provider/journal_provider.dart';
+import '../../provider/mood_provider.dart';
+import '../../services/app_mode.dart';
+import '../../services/storage_service.dart';
 import '../../routes.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
@@ -27,6 +31,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _intention = 'Feel calmer every day';
   String _reminderTime = '08:00';
   bool _initialised = false;
+  bool _uploadingPhoto = false;
 
   static const List<String> _intentions = [
     'Feel calmer every day',
@@ -65,11 +70,57 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _initialised = true;
   }
 
+  Future<void> _changePhoto(dynamic user) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (!AppConfig.isFirebase) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Photo upload needs Firebase Storage, which is not '
+            'connected yet (local demo mode).',
+          ),
+        ),
+      );
+      return;
+    }
+    final storage = context.read<StorageService>();
+    final auth = context.read<AuthProvider>();
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1024,
+      maxHeight: 1024,
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _uploadingPhoto = true);
+    try {
+      final bytes = await picked.readAsBytes();
+      final oldPhoto = user.photoUrl as String;
+      final url = await storage.uploadProfilePhoto(
+        uid: user.uid as String,
+        fileName: picked.name,
+        bytes: bytes,
+      );
+      await auth.updateProfile(user.copyWith(photoUrl: url));
+      if (oldPhoto.isNotEmpty) {
+        await storage.deleteProfilePhoto(oldPhoto);
+      }
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Profile photo updated.')),
+      );
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.toString())));
+    } finally {
+      if (mounted) setState(() => _uploadingPhoto = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final favorites = context.watch<FavoritesProvider>();
     final journal = context.watch<JournalProvider>();
+    final content = context.watch<ContentProvider>();
+    final mood = context.watch<MoodProvider>();
     final width = MediaQuery.sizeOf(context).width;
     final isDesktop = Responsive.isDesktop(width);
     _initialiseFromUser();
@@ -105,10 +156,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 10),
-                  const Text(
-                    'Log in or create a free local profile to see your '
-                    'saved stories, sounds, reflections and journal '
-                    'summary here.',
+                  Text(
+                    AppConfig.isFirebase
+                        ? 'Log in or create a free account to see your '
+                              'saved stories, sounds, reflections and '
+                              'journal summary here.'
+                        : 'Log in or create a free local profile to '
+                              'see your saved stories, sounds, '
+                              'reflections and journal summary here.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: AppColors.textMuted, height: 1.6),
                   ),
@@ -173,13 +228,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
           runSpacing: 18,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            CircleAvatar(
-              radius: 44,
-              backgroundColor: AppColors.sand,
-              child: Text(
-                initials.isEmpty ? 'S' : initials,
-                style: AppTheme.heading(30, color: AppColors.deepGreen),
-              ),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircleAvatar(
+                  radius: 44,
+                  backgroundColor: AppColors.sand,
+                  backgroundImage: user.photoUrl.startsWith('http')
+                      ? NetworkImage(user.photoUrl)
+                      : null,
+                  child: user.photoUrl.startsWith('http')
+                      ? null
+                      : Text(
+                          initials.isEmpty ? 'S' : initials,
+                          style: AppTheme.heading(
+                            30,
+                            color: AppColors.deepGreen,
+                          ),
+                        ),
+                ),
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: _uploadingPhoto ? null : () => _changePhoto(user),
+                  icon: const Icon(Icons.photo_camera_outlined, size: 16),
+                  label: Text(
+                    _uploadingPhoto ? 'Uploading…' : 'Change photo',
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                  style: TextButton.styleFrom(foregroundColor: AppColors.white),
+                ),
+              ],
             ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -271,10 +349,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         children: [
           Text('Preferences', style: AppTheme.heading(26)),
           const SizedBox(height: 6),
-          const Text(
-            'Saved on this device. They will sync when Firebase '
-            'accounts arrive.',
-            style: TextStyle(color: AppColors.textMuted, height: 1.5),
+          Text(
+            AppConfig.isFirebase
+                ? 'Saved to your account and synced across devices.'
+                : 'Saved on this device (local demo mode). They will '
+                      'sync once Firebase is connected.',
+            style: const TextStyle(color: AppColors.textMuted, height: 1.5),
           ),
           const SizedBox(height: 22),
           TextField(
@@ -317,21 +397,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
             label: 'Save preferences',
             icon: Icons.check,
             onPressed: () async {
-              await auth.updateProfile(
-                user.copyWith(
-                  name: _nameController.text.trim().isEmpty
-                      ? user.name
-                      : _nameController.text.trim(),
-                  intention: _intention,
-                  reminderTime: _reminderTime,
-                ),
-              );
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Preferences saved on this device.'),
+              try {
+                await auth.updateProfile(
+                  user.copyWith(
+                    name: _nameController.text.trim().isEmpty
+                        ? user.name
+                        : _nameController.text.trim(),
+                    intention: _intention,
+                    reminderTime: _reminderTime,
                   ),
                 );
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        AppConfig.isFirebase
+                            ? 'Preferences saved to your account.'
+                            : 'Preferences saved on this device.',
+                      ),
+                    ),
+                  );
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(SnackBar(content: Text(e.toString())));
+                }
               }
             },
           ),
@@ -359,7 +451,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               style: TextStyle(color: AppColors.textMuted, height: 1.55),
             )
           else ...[
-            for (final story in MockData.stories.where(
+            for (final story in content.stories.where(
               (s) => favorites.storyIds.contains(s.id),
             ))
               ListTile(
@@ -375,7 +467,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   context,
                 ).pushNamed(AppRoutes.story, arguments: story.id),
               ),
-            for (final sound in MockData.sounds.where(
+            for (final sound in content.sounds.where(
               (s) => favorites.soundIds.contains(s.id),
             ))
               ListTile(
@@ -427,16 +519,91 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const SizedBox(height: 24),
                 savedPreview,
               ],
+
+              const SizedBox(height: 28),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(28),
+                decoration: BoxDecoration(
+                  color: AppColors.white,
+                  borderRadius: BorderRadius.circular(26),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Mood check-ins', style: AppTheme.heading(26)),
+                    const SizedBox(height: 6),
+                    Text(
+                      AppConfig.isFirebase
+                          ? 'Private to your account. Only you can see '
+                                'or delete these.'
+                          : 'Kept on this device (local demo mode). '
+                                'Only you can see or delete these.',
+                      style: const TextStyle(
+                        color: AppColors.textMuted,
+                        height: 1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    if (mood.entries.isEmpty)
+                      const Text(
+                        'No check-ins yet. Use “How are you feeling?” '
+                        'on the home screen and your history will '
+                        'appear here.',
+                        style: TextStyle(
+                          color: AppColors.textMuted,
+                          height: 1.55,
+                        ),
+                      )
+                    else
+                      for (final entry in mood.entries.take(10))
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(
+                            Icons.spa_outlined,
+                            color: AppColors.forest,
+                          ),
+                          title: Text(
+                            entry.mood[0].toUpperCase() +
+                                entry.mood.substring(1),
+                          ),
+                          subtitle: Text(
+                            '${entry.createdAt.day}/${entry.createdAt.month}/'
+                            '${entry.createdAt.year}'
+                            '${entry.note.isEmpty ? '' : ' · ${entry.note}'}',
+                          ),
+                          trailing: IconButton(
+                            tooltip: 'Delete check-in',
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () async {
+                              await mood.deleteEntry(entry.id);
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Check-in deleted.'),
+                                  ),
+                                );
+                              }
+                            },
+                          ),
+                        ),
+                  ],
+                ),
+              ),
               const SizedBox(height: 32),
               OutlinedButton.icon(
                 onPressed: () async {
                   await auth.signOut();
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
+                    SnackBar(
                       content: Text(
-                        'Signed out. Your journal and favorites stay '
-                        'on this device.',
+                        AppConfig.isFirebase
+                            ? 'Signed out. Your journal and favorites '
+                                  'are saved to your account.'
+                            : 'Signed out. Your journal and favorites '
+                                  'stay on this device.',
                       ),
                     ),
                   );

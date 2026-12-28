@@ -1,0 +1,1 @@
+{"dependencies":{"firebase-admin":"^13.0.0"},"description":"Seed Firestore content and bootstrap the first admin. Requires a service-account key via GOOGLE_APPLICATION_CREDENTIALS (never committed).","name":"stillspace-seed-tools","private":true,"type":"module"}

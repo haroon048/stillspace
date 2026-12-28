@@ -1,0 +1,77 @@
+rules_version = '2';
+
+// StillSpace Firebase Storage rules.
+//
+// - Profile photos: owner writes only, image types, <= 5 MB.
+//   Public read so avatars can render (no private data in photos).
+// - Public media (story covers, sound audio, escape images):
+//   public read, admin-only write (custom claim admin:true).
+// - Everything else denied. Private journal/mood content is never
+//   stored in Storage.
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.admin == true;
+    }
+
+    function isImage() {
+      return request.resource.contentType in [
+        'image/jpeg', 'image/png', 'image/webp'
+      ];
+    }
+
+    function isAudio() {
+      return request.resource.contentType in [
+        'audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/mp4'
+      ];
+    }
+
+    // Profile pictures: users/{uid}/profile/{file}
+    match /users/{uid}/profile/{fileName} {
+      allow read: if true;
+      allow create, update: if isSignedIn()
+        && request.auth.uid == uid
+        && isImage()
+        && request.resource.size <= 5 * 1024 * 1024;
+      allow delete: if isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Story cover images (admin-managed public media)
+    match /stories/covers/{fileName} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && isImage()
+        && request.resource.size <= 5 * 1024 * 1024;
+      allow delete: if isAdmin();
+    }
+
+    // Nature sound audio (admin-managed public media)
+    match /sounds/audio/{fileName} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && isAudio()
+        && request.resource.size <= 25 * 1024 * 1024;
+      allow delete: if isAdmin();
+    }
+
+    // Virtual escape images (admin-managed public media)
+    match /escape/images/{fileName} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && isImage()
+        && request.resource.size <= 5 * 1024 * 1024;
+      allow delete: if isAdmin();
+    }
+
+    // Deny everything else.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

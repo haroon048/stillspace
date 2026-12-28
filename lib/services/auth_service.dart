@@ -1,11 +1,13 @@
 import '../model/user_profile.dart';
 
-/// Authentication contract.
-///
-/// FIREBASE PHASE: create `FirebaseAuthService implements AuthService`
-/// using FirebaseAuth.instance, then swap it in main.dart. No screen
-/// changes will be needed because screens only talk to the provider.
+/// Authentication contract. Implemented by FirebaseAuthService in
+/// Firebase mode and LocalAuthService in local demo mode.
 abstract class AuthService {
+  bool get isFirebase;
+
+  /// Emits the signed-in profile, or null when signed out.
+  Stream<UserProfile?> authStateChanges();
+
   Future<UserProfile?> currentUser();
   Future<UserProfile> signIn({required String email, required String password});
   Future<UserProfile> signUp({
@@ -13,6 +15,10 @@ abstract class AuthService {
     required String email,
     required String password,
   });
+
+  /// Google Sign-In (web popup in Firebase mode).
+  Future<UserProfile> signInWithGoogle();
+
   Future<void> sendPasswordReset(String email);
   Future<void> saveProfile(UserProfile profile);
   Future<void> signOut();

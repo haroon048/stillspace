@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/app_images.dart';
-import '../../data/mock_data.dart';
+import '../../provider/content_provider.dart';
 import '../../provider/sounds_provider.dart';
 import '../../routes.dart';
 import '../../theme/app_colors.dart';
@@ -20,6 +20,7 @@ class NatureSoundsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sounds = context.watch<SoundsProvider>();
+    final content = context.watch<ContentProvider>();
     final width = MediaQuery.sizeOf(context).width;
     final isMobile = Responsive.isMobile(width);
 
@@ -188,10 +189,19 @@ class NatureSoundsScreen extends StatelessWidget {
                     'Try rain + fireplace for a cabin evening, or ocean + '
                     'wind for the shore. Each slider controls one layer.',
               ),
+              if (content.usingSampleContent && !content.loading) ...[
+                const SizedBox(height: 14),
+                const Text(
+                  'Playing the bundled sample sound loops. Published '
+                  'sounds from the library will appear here once '
+                  'content is added.',
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 13.5),
+                ),
+              ],
               const SizedBox(height: 34),
               CardsGrid(
                 children: [
-                  for (final sound in MockData.sounds) SoundCard(sound: sound),
+                  for (final sound in content.sounds) SoundCard(sound: sound),
                 ],
               ),
             ],

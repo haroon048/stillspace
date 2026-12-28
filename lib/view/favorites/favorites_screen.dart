@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/mock_data.dart';
+import '../../provider/content_provider.dart';
+import '../../services/app_mode.dart';
 import '../../provider/favorites_provider.dart';
 import '../../routes.dart';
 import '../../theme/app_colors.dart';
@@ -27,10 +28,11 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   @override
   Widget build(BuildContext context) {
     final favorites = context.watch<FavoritesProvider>();
-    final stories = MockData.stories
+    final content = context.watch<ContentProvider>();
+    final stories = content.stories
         .where((s) => favorites.storyIds.contains(s.id))
         .toList();
-    final sounds = MockData.sounds
+    final sounds = content.sounds
         .where((s) => favorites.soundIds.contains(s.id))
         .toList();
     final reflections = favorites.reflections.toList();
@@ -42,12 +44,15 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SectionHeading(
+              SectionHeading(
                 eyebrow: 'Favorites',
                 title: 'Your saved quiet things',
-                subtitle:
-                    'Stories, sounds and reflections you loved — kept '
-                    'on this device, ready whenever you are.',
+                subtitle: AppConfig.isFirebase
+                    ? 'Stories, sounds and reflections you loved — '
+                          'saved to your account, ready whenever you are.'
+                    : 'Stories, sounds and reflections you loved — kept '
+                          'on this device (local demo mode), ready '
+                          'whenever you are.',
               ),
               const SizedBox(height: 32),
               Wrap(

@@ -6,6 +6,7 @@ import '../../../provider/favorites_provider.dart';
 import '../../../provider/sounds_provider.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_theme.dart';
+import '../../../widgets/app_image.dart';
 import '../../../widgets/favorite_button.dart';
 
 /// One nature sound: photo, play/pause, mixer volume slider, favorite.
@@ -40,7 +41,7 @@ class SoundCard extends StatelessWidget {
         children: [
           Stack(
             children: [
-              Image.asset(
+              AppImage(
                 sound.image,
                 height: 170,
                 width: double.infinity,
@@ -51,7 +52,11 @@ class SoundCard extends StatelessWidget {
                 right: 12,
                 child: FavoriteButton(
                   isFavorite: favorites.isSoundFavorite(sound.id),
-                  onPressed: () => favorites.toggleSound(sound.id),
+                  onPressed: () => favorites.toggleSound(
+                    sound.id,
+                    title: sound.name,
+                    image: sound.image,
+                  ),
                   tooltip: 'Favorite sound',
                 ),
               ),
@@ -114,7 +119,17 @@ class SoundCard extends StatelessWidget {
                       shape: const CircleBorder(),
                       child: IconButton(
                         tooltip: playing ? 'Pause' : 'Play',
-                        onPressed: () => sounds.toggle(sound.id),
+                        onPressed: () async {
+                          try {
+                            await sounds.toggle(sound.id);
+                          } catch (e) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(e.toString())),
+                              );
+                            }
+                          }
+                        },
                         icon: Icon(
                           playing ? Icons.pause : Icons.play_arrow,
                           color: playing

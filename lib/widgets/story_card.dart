@@ -6,6 +6,7 @@ import '../provider/favorites_provider.dart';
 import '../routes.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import 'app_image.dart';
 import 'favorite_button.dart';
 
 /// Card for one story (photo, category, title, excerpt, reading time).
@@ -24,7 +25,7 @@ class StoryCard extends StatelessWidget {
       child: InkWell(
         onTap: () => Navigator.of(
           context,
-        ).pushNamed(AppRoutes.story, arguments: story.id),
+        ).pushNamed(AppRoutes.story, arguments: story.slug),
         child: Container(
           decoration: BoxDecoration(
             border: Border.all(color: AppColors.border),
@@ -35,7 +36,7 @@ class StoryCard extends StatelessWidget {
             children: [
               Stack(
                 children: [
-                  Image.asset(
+                  AppImage(
                     story.image,
                     height: 190,
                     width: double.infinity,
@@ -46,7 +47,11 @@ class StoryCard extends StatelessWidget {
                     right: 12,
                     child: FavoriteButton(
                       isFavorite: favorites.isStoryFavorite(story.id),
-                      onPressed: () => favorites.toggleStory(story.id),
+                      onPressed: () => favorites.toggleStory(
+                        story.id,
+                        title: story.title,
+                        image: story.image,
+                      ),
                     ),
                   ),
                   Positioned(

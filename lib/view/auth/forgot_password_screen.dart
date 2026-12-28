@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../data/app_images.dart';
 import '../../provider/auth_provider.dart';
+import '../../services/app_mode.dart';
 import '../../routes.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/app_buttons.dart';
@@ -33,12 +34,20 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _busy = true);
-    await context.read<AuthProvider>().sendPasswordReset(_email.text);
-    if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _sent = true;
-    });
+    try {
+      await context.read<AuthProvider>().sendPasswordReset(_email.text);
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _sent = true;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
+    }
   }
 
   @override
@@ -68,19 +77,27 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 color: AppColors.sage.withValues(alpha: 0.55),
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: const Row(
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.mark_email_read_outlined, color: AppColors.forest),
-                  SizedBox(width: 12),
+                  const Icon(
+                    Icons.mark_email_read_outlined,
+                    color: AppColors.forest,
+                  ),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'Demo phase: no email has actually been sent. '
-                      'When Firebase Authentication is connected, a real '
-                      'password-reset email will go to this address. '
-                      'For now, you can simply log in again — the local '
-                      'demo profile does not store a password.',
-                      style: TextStyle(
+                      AppConfig.isFirebase
+                          ? 'If an account exists for this email, a '
+                                'password-reset link is on its way. '
+                                'Please check your inbox (and spam '
+                                'folder).'
+                          : 'Local demo mode: no email has actually '
+                                'been sent, because Firebase is not '
+                                'connected yet. For now, you can '
+                                'simply log in again — the local demo '
+                                'profile does not store a password.',
+                      style: const TextStyle(
                         color: AppColors.deepGreen,
                         height: 1.55,
                       ),

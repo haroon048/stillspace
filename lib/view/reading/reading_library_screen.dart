@@ -3,11 +3,13 @@ import 'package:provider/provider.dart';
 
 import '../../data/app_images.dart';
 import '../../data/mock_data.dart';
+import '../../provider/content_provider.dart';
 import '../../provider/favorites_provider.dart';
 import '../../routes.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_buttons.dart';
+import '../../widgets/app_image.dart';
 import '../../widgets/cards_grid.dart';
 import '../../widgets/favorite_button.dart';
 import '../../widgets/page_shell.dart';
@@ -31,10 +33,15 @@ class _ReadingLibraryScreenState extends State<ReadingLibraryScreen> {
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final isMobile = Responsive.isMobile(width);
-    final featured = MockData.stories.firstWhere((s) => s.featured);
+    final content = context.watch<ContentProvider>();
+    final allStories = content.stories;
+    final featured = allStories.firstWhere(
+      (s) => s.featured,
+      orElse: () => allStories.first,
+    );
     final favorites = context.watch<FavoritesProvider>();
 
-    final filtered = MockData.stories.where((story) {
+    final filtered = allStories.where((story) {
       final inCategory = _category == 'All' || story.category == _category;
       final q = _query.trim().toLowerCase();
       final inSearch =
@@ -141,7 +148,7 @@ class _ReadingLibraryScreenState extends State<ReadingLibraryScreen> {
                     ? Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Image.asset(
+                          AppImage(
                             featured.image,
                             height: 220,
                             width: double.infinity,
@@ -154,7 +161,7 @@ class _ReadingLibraryScreenState extends State<ReadingLibraryScreen> {
                         children: [
                           Expanded(
                             flex: 5,
-                            child: Image.asset(
+                            child: AppImage(
                               featured.image,
                               height: 340,
                               fit: BoxFit.cover,
@@ -167,6 +174,18 @@ class _ReadingLibraryScreenState extends State<ReadingLibraryScreen> {
                         ],
                       ),
               ),
+              if (content.loading) ...[
+                const SizedBox(height: 24),
+                const LinearProgressIndicator(color: AppColors.forest),
+              ] else if (content.usingSampleContent) ...[
+                const SizedBox(height: 24),
+                const Text(
+                  'Showing sample stories bundled with the app. '
+                  'Published stories from the library will appear '
+                  'here once content is added.',
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 13.5),
+                ),
+              ],
               const SizedBox(height: 48),
 
               // Search + categories
@@ -293,7 +312,11 @@ class _ReadingLibraryScreenState extends State<ReadingLibraryScreen> {
               const Spacer(),
               FavoriteButton(
                 isFavorite: favorites.isStoryFavorite(featured.id),
-                onPressed: () => favorites.toggleStory(featured.id),
+                onPressed: () => favorites.toggleStory(
+                  featured.id,
+                  title: featured.title,
+                  image: featured.image,
+                ),
               ),
             ],
           ),
@@ -332,7 +355,7 @@ class _ReadingLibraryScreenState extends State<ReadingLibraryScreen> {
             icon: Icons.arrow_forward,
             onPressed: () => Navigator.of(
               context,
-            ).pushNamed(AppRoutes.story, arguments: featured.id),
+            ).pushNamed(AppRoutes.story, arguments: featured.slug),
           ),
         ],
       ),

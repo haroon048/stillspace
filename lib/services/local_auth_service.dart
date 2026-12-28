@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../model/user_profile.dart';
+import 'auth_errors.dart';
 import 'auth_service.dart';
 
 /// Local demo implementation of [AuthService].
@@ -13,6 +16,18 @@ class LocalAuthService implements AuthService {
   static const String _emailKey = 'stillspace.profile.email';
   static const String _intentionKey = 'stillspace.profile.intention';
   static const String _reminderKey = 'stillspace.profile.reminder';
+
+  final StreamController<UserProfile?> _controller =
+      StreamController<UserProfile?>.broadcast();
+
+  @override
+  bool get isFirebase => false;
+
+  @override
+  Stream<UserProfile?> authStateChanges() async* {
+    yield await currentUser();
+    yield* _controller.stream;
+  }
 
   @override
   Future<UserProfile?> currentUser() async {
@@ -55,9 +70,16 @@ class LocalAuthService implements AuthService {
   }
 
   @override
+  Future<UserProfile> signInWithGoogle() async {
+    throw const AppException(
+      'Google Sign-In needs Firebase, which is not connected yet. '
+      'You are in local demo mode — email login works on this device.',
+    );
+  }
+
+  @override
   Future<void> sendPasswordReset(String email) async {
-    // Demo only: no email is sent. Firebase phase will call
-    // FirebaseAuth.instance.sendPasswordResetEmail(email: email).
+    // Demo only: no email is sent in local mode. The UI says so.
     await Future<void>.delayed(const Duration(milliseconds: 600));
   }
 
@@ -68,6 +90,7 @@ class LocalAuthService implements AuthService {
     await prefs.setString(_emailKey, profile.email);
     await prefs.setString(_intentionKey, profile.intention);
     await prefs.setString(_reminderKey, profile.reminderTime);
+    _controller.add(profile);
   }
 
   @override
@@ -77,6 +100,7 @@ class LocalAuthService implements AuthService {
     await prefs.remove(_emailKey);
     await prefs.remove(_intentionKey);
     await prefs.remove(_reminderKey);
+    _controller.add(null);
   }
 
   String _nameFromEmail(String email) {

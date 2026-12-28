@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../data/app_images.dart';
 import '../../data/mock_data.dart';
+import '../../provider/content_provider.dart';
 import '../../provider/sounds_provider.dart';
 import '../../routes.dart';
 import '../../theme/app_colors.dart';
@@ -32,8 +33,8 @@ class HomeScreen extends StatelessWidget {
     final todayIndex = DateTime.now()
         .difference(DateTime(DateTime.now().year))
         .inDays;
-    final thought =
-        MockData.dailyThoughts[todayIndex % MockData.dailyThoughts.length];
+    final content = context.watch<ContentProvider>();
+    final thought = content.reflectionForDay(todayIndex).thought;
 
     return PageShell(
       currentRoute: AppRoutes.home,
@@ -265,7 +266,7 @@ class HomeScreen extends StatelessWidget {
                 const SizedBox(height: 36),
                 CardsGrid(
                   children: [
-                    for (final story in MockData.stories.take(3))
+                    for (final story in content.stories.take(3))
                       StoryCard(story: story),
                   ],
                 ),
@@ -512,6 +513,7 @@ class _SoundsPreviewRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sounds = context.watch<SoundsProvider>();
+    final content = context.watch<ContentProvider>();
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
@@ -547,7 +549,7 @@ class _SoundsPreviewRow extends StatelessWidget {
             spacing: 12,
             runSpacing: 12,
             children: [
-              for (final sound in MockData.sounds)
+              for (final sound in content.sounds)
                 FilterChip(
                   avatar: Icon(
                     sounds.isPlaying(sound.id) ? Icons.pause : Icons.play_arrow,
@@ -572,7 +574,17 @@ class _SoundsPreviewRow extends StatelessWidget {
                     horizontal: 12,
                     vertical: 10,
                   ),
-                  onSelected: (_) => sounds.toggle(sound.id),
+                  onSelected: (_) async {
+                    try {
+                      await sounds.toggle(sound.id);
+                    } catch (e) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(
+                          context,
+                        ).showSnackBar(SnackBar(content: Text(e.toString())));
+                      }
+                    }
+                  },
                 ),
             ],
           ),

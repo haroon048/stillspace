@@ -4,7 +4,7 @@ import '../model/journal_entry.dart';
 import 'journal_service.dart';
 
 /// Saves journal entries on this device only (browser local storage
-/// on web). Nothing is uploaded anywhere in this phase.
+/// on web). Nothing is uploaded anywhere in local demo mode.
 class LocalJournalService implements JournalService {
   static const String _key = 'stillspace.journal.entries';
 
@@ -17,9 +17,27 @@ class LocalJournalService implements JournalService {
     return entries;
   }
 
-  @override
-  Future<void> saveEntries(List<JournalEntry> entries) async {
+  Future<void> _saveAll(List<JournalEntry> entries) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(_key, entries.map((e) => e.toJson()).toList());
+  }
+
+  @override
+  Future<JournalEntry> addEntry(JournalEntry entry) async {
+    final entries = await loadEntries();
+    await _saveAll([entry, ...entries]);
+    return entry;
+  }
+
+  @override
+  Future<void> updateEntry(JournalEntry entry) async {
+    final entries = await loadEntries();
+    await _saveAll(entries.map((e) => e.id == entry.id ? entry : e).toList());
+  }
+
+  @override
+  Future<void> deleteEntry(String id) async {
+    final entries = await loadEntries();
+    await _saveAll(entries.where((e) => e.id != id).toList());
   }
 }

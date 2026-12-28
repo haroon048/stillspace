@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../data/mock_data.dart';
+import '../../../provider/mood_provider.dart';
+import '../../../services/app_mode.dart';
 import '../../../model/mood_suggestion.dart';
 import '../../../routes.dart';
 import '../../../theme/app_colors.dart';
@@ -82,9 +85,14 @@ class _MoodCheckinState extends State<MoodCheckin> {
         children: [
           Text('How are you feeling right now?', style: AppTheme.heading(26)),
           const SizedBox(height: 6),
-          const Text(
-            'Choose the closest one — we will suggest a gentle next step.',
-            style: TextStyle(color: AppColors.textMuted, fontSize: 15),
+          Text(
+            AppConfig.isFirebase
+                ? 'Choose the closest one — we will suggest a gentle '
+                      'next step. Check-ins are private to your account.'
+                : 'Choose the closest one — we will suggest a gentle '
+                      'next step. Check-ins stay on this device '
+                      '(local demo mode).',
+            style: const TextStyle(color: AppColors.textMuted, fontSize: 15),
           ),
           const SizedBox(height: 20),
           Wrap(
@@ -113,7 +121,20 @@ class _MoodCheckinState extends State<MoodCheckin> {
                     horizontal: 14,
                     vertical: 10,
                   ),
-                  onSelected: (_) => setState(() => _selected = entry.key),
+                  onSelected: (_) async {
+                    setState(() => _selected = entry.key);
+                    try {
+                      await context.read<MoodProvider>().addCheckin(entry.key);
+                    } catch (e) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Check-in could not be saved: $e'),
+                          ),
+                        );
+                      }
+                    }
+                  },
                 ),
             ],
           ),

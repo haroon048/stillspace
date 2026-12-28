@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/app_images.dart';
-import '../../data/mock_data.dart';
+import '../../provider/content_provider.dart';
 import '../../provider/favorites_provider.dart';
 import '../../provider/journal_provider.dart';
 import '../../routes.dart';
@@ -32,18 +32,18 @@ class _DailyReflectionScreenState extends State<DailyReflectionScreen> {
     super.dispose();
   }
 
-  String _pick(List<String> items, int seed) {
-    return items[(seed + _offset) % items.length];
-  }
-
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
     final daySeed = now.difference(DateTime(now.year)).inDays;
-    final thought = _pick(MockData.dailyThoughts, daySeed);
-    final affirmation = _pick(MockData.affirmations, daySeed);
-    final gratitude = _pick(MockData.gratitudePrompts, daySeed);
-    final question = _pick(MockData.reflectionQuestions, daySeed);
+    final reflection = context.watch<ContentProvider>().reflectionForDay(
+      daySeed,
+      offset: _offset,
+    );
+    final thought = reflection.thought;
+    final affirmation = reflection.affirmation;
+    final gratitude = reflection.gratitudePrompt;
+    final question = reflection.question;
     final favorites = context.watch<FavoritesProvider>();
     final saved = favorites.isReflectionSaved(thought);
     final width = MediaQuery.sizeOf(context).width;
