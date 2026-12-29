@@ -103,48 +103,50 @@ class AuthLayout extends StatelessWidget {
             ),
             clipBehavior: Clip.antiAlias,
             child: isDesktop
-                ? Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        flex: 5,
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            Image.asset(image, fit: BoxFit.cover),
-                            Positioned.fill(
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.bottomCenter,
-                                    end: Alignment.topCenter,
-                                    colors: [
-                                      AppColors.deepGreen.withValues(
-                                        alpha: 0.72,
-                                      ),
-                                      Colors.transparent,
-                                    ],
+                ? IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          flex: 5,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Image.asset(image, fit: BoxFit.cover),
+                              Positioned.fill(
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.bottomCenter,
+                                      end: Alignment.topCenter,
+                                      colors: [
+                                        AppColors.deepGreen.withValues(
+                                          alpha: 0.72,
+                                        ),
+                                        Colors.transparent,
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                            Positioned(
-                              left: 32,
-                              right: 32,
-                              bottom: 32,
-                              child: Text(
-                                imageQuote,
-                                style: AppTheme.heading(
-                                  26,
-                                  color: AppColors.white,
+                              Positioned(
+                                left: 32,
+                                right: 32,
+                                bottom: 32,
+                                child: Text(
+                                  imageQuote,
+                                  style: AppTheme.heading(
+                                    26,
+                                    color: AppColors.white,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                      Expanded(flex: 6, child: formPanel),
-                    ],
+                        Expanded(flex: 6, child: formPanel),
+                      ],
+                    ),
                   )
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
